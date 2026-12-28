@@ -94,8 +94,7 @@ docs/                charter, diseño del análisis y evaluación
 
 ## Limitaciones
 
-- En `app.py`, elegir en la pestaña de retorno un mercado distinto de «Odds Generales» produce un error (`KeyError`) en la pestaña de correlación e impide ver el PCA de abajo.
-- El cuaderno no se ejecuta completo: fallan tres celdas (falta importar `mticker` y dos celdas de prototipos dependen de código que no está en el cuaderno).
+- El cuaderno no se ejecuta completo: fallan dos celdas que son fragmentos de prototipos (una es código de Streamlit y otra depende de variables que se definen en otra forma más adelante).
 - El retorno simulado no descuenta el margen de la casa ni informa intervalos de confianza o tamaño de muestra.
 - Los umbrales de los arquetipos son fijos y no están justificados; los clústeres de K-Means no están validados (por ejemplo, con silueta).
 - No se ha verificado que las métricas promedio del dataset excluyan información posterior a cada pelea.

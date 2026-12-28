@@ -172,15 +172,17 @@ def cargar_y_procesar_todo():
         'wins', 'losses', 'draws', 'current_win_streak', 'current_loss_streak'
     ]
     
-    df_red = df_completo[['R_' + col for col in cols_interes]].copy()
-    df_red.columns = cols_interes
+    df_red = df_completo[['date', 'Winner'] + ['R_' + col for col in cols_interes]].copy()
+    df_red.columns = ['date', 'Winner'] + cols_interes
+    df_red['esquina'] = 'Red'
     
-    df_blue = df_completo[['B_' + col for col in cols_interes]].copy()
-    df_blue.columns = cols_interes
+    df_blue = df_completo[['date', 'Winner'] + ['B_' + col for col in cols_interes]].copy()
+    df_blue.columns = ['date', 'Winner'] + cols_interes
+    df_blue['esquina'] = 'Blue'
     
     df_red_blue = pd.concat([df_red, df_blue], axis=0, ignore_index=True)
     
-    df_red_blue = df_red_blue.sort_values(by='age', ascending=True)
+    df_red_blue = df_red_blue.sort_values(by='date', ascending=True)
     
     df_acciones = df_red_blue.groupby('fighter').agg({
         'avg_SIG_STR_landed': 'mean',
@@ -204,6 +206,14 @@ def cargar_y_procesar_todo():
         'current_win_streak': 'last',
         'current_loss_streak': 'last'
     }).reset_index()
+
+    # El récord del dataset es previo a cada pelea: sumar el resultado de la última
+    ultima = df_red_blue.drop_duplicates('fighter', keep='last').set_index('fighter')
+    gano = ultima['Winner'] == ultima['esquina']
+    perdio = ultima['Winner'].isin(['Red', 'Blue']) & ~gano
+    df_perfil['wins'] += df_perfil['fighter'].map(gano).astype(int)
+    df_perfil['losses'] += df_perfil['fighter'].map(perdio).astype(int)
+    df_perfil['draws'] += df_perfil['fighter'].map(ultima['Winner'] == 'Draw').astype(int)
     
     r_filtros = df_completo[['R_fighter', 'weight_class', 'gender']].rename(columns={'R_fighter': 'fighter'})
     b_filtros = df_completo[['B_fighter', 'weight_class', 'gender']].rename(columns={'B_fighter': 'fighter'})
@@ -221,10 +231,10 @@ def generar_radar_chart(lista_peleadores, df_acciones):
     cols_norm = ['avg_SIG_STR_landed', 'avg_SIG_STR_pct', 'avg_SUB_ATT', 'avg_TD_landed', 'avg_TD_pct']
     
     categorias = [
-        'Sig. Strikes<br>lanzados',
+        'Sig. Strikes<br>conectados',
         'Precisión<br>strike',
         'Intentos<br>sumisión',
-        'Takedowns<br>lanzados',
+        'Takedowns<br>conectados',
         'Precisión<br>takedown'
     ]
     
@@ -517,7 +527,7 @@ def generar_scatter_rendimiento(lista_peleadores, df_ufc, metrica):
     """
     metrica_config = {
         'sig_str' : {'col': 'sig_str',   'label': 'Sig. Strikes por minuto'},
-        'td_landed'  : {'col': 'td_landed',    'label': 'Takedowns lanzados'},
+        'td_landed'  : {'col': 'td_landed',    'label': 'Takedowns conectados'},
         'sig_str_pct': {'col': 'sig_str_pct',  'label': 'Precisión de strikes %'},
         'sub_att'    : {'col': 'sub_att',      'label': 'Intentos de sumisión'},
     }
@@ -761,7 +771,7 @@ def generar_boxplot_tiempo_divisiones(df_ufc):
             notched=False
         ))
 
-    for r in [0, 27]:
+    for r in [1, 3, 5]:
         fig.add_hline(
             y=r * 5, line_dash='dash', line_color='rgba(128,128,128,0.3)', line_width=1,
             annotation_text=f'Fin R{r}' if r==1 else f'Decisión (3R)' if r==3 else f'Decisión (5R)',
@@ -800,7 +810,7 @@ def generar_heatmap_correlaciones(df_ufc, tipo_odds, label_odds):
     Muestra una sola columna limpia (Rectangular) donde VERDE = Favoritismo.
     """
     columna_odds_real = None
-    posibles_odds_cols = [tipo_odds, f"R_{tipo_odds}", f"B_{tipo_odds}", f"avg_{tipo_odds}", f"R_{tipo_odds.lower()}", f"B_{tipo_odds.lower()}"]
+    posibles_odds_cols = [tipo_odds, f"R_{tipo_odds}", f"B_{tipo_odds}", f"avg_{tipo_odds}", f"r_{tipo_odds}", f"R_{tipo_odds.lower()}", f"B_{tipo_odds.lower()}"]
     
     for col in posibles_odds_cols:
         if col in df_ufc.columns:
@@ -1329,7 +1339,10 @@ if "peleador_1" in st.session_state and "peleador_2" in st.session_state:
 
     with tab_corr_ap:
         label_actual = {
-            'odds': 'Odds Generales'
+            'odds': 'Odds Generales',
+            'dec_odds': 'Odds Decisión',
+            'sub_odds': 'Odds Sumisión',
+            'ko_odds': 'Odds KO/TKO'
         }[tipo_seleccionado]
 
         fig_heat_corr = generar_heatmap_correlaciones(df_ufc, tipo_odds=tipo_seleccionado, label_odds=label_actual)
@@ -1350,7 +1363,7 @@ if "peleador_1" in st.session_state and "peleador_2" in st.session_state:
             st.plotly_chart(fig_var, use_container_width=True)
             st.caption(
                 "**Nota técnica:** La línea roja muestra que al usar solo los 3 primeros ejes, "
-                "logramos capturar casi el 60% de toda la información y variabilidad histórica de la UFC. "
+                f"logramos capturar el {sum(fig_var.data[0].y):.0%} de toda la información y variabilidad histórica de la UFC. "
                 "Esto valida que el mapa de la derecha es altamente representativo de la realidad."
             )
 
